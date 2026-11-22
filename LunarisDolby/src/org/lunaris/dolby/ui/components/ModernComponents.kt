@@ -612,7 +612,7 @@ fun ModernConfirmDialog(
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
-                Text(stringResource(android.R.string.yes))
+                Text(stringResource(android.R.string.ok))
             }
         },
         dismissButton = {
@@ -623,7 +623,7 @@ fun ModernConfirmDialog(
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             ) {
-                Text(stringResource(android.R.string.no))
+                Text(stringResource(android.R.string.cancel))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
