@@ -15,6 +15,8 @@ from extract_utils.main import (
 )
 
 blob_fixups: blob_fixups_user_type = {
+    'vendor/bin/hw/vendor.dolby.media.c2@1.0-service': blob_fixup()
+        .sig_replace('00 21 80 52', '00 28 80 52'),
     (
         'vendor/lib64/libcodec2_soft_ac4dec.so',
         'vendor/lib64/libcodec2_soft_ddpdec.so',
