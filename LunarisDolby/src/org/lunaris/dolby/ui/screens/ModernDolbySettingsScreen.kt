@@ -93,7 +93,6 @@ fun ModernDolbySettingsScreen(
                     state = state,
                     listState = listState,
                     viewModel = viewModel,
-                    navController = navController,
                     bottomPadding = bottomPadding,
                     modifier = Modifier.padding(paddingValues)
                 )
@@ -152,7 +151,6 @@ private fun ModernDolbySettingsContent(
     state: DolbyUiState.Success,
     listState: LazyListState,
     viewModel: DolbyViewModel,
-    navController: NavController,
     bottomPadding: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -178,10 +176,6 @@ private fun ModernDolbySettingsContent(
         }
 
         item {
-            NotificationListenerPermissionCard()
-        }
-
-        item {
             AnimatedVisibility(
                 visible = state.settings.enabled,
                 enter = fadeIn() + expandVertically(),
@@ -203,18 +197,6 @@ private fun ModernDolbySettingsContent(
                 ModernIeqSelector(
                     currentPreset = state.profileSettings.ieqPreset,
                     onPresetChange = { viewModel.setIeqPreset(it) }
-                )
-            }
-        }
-
-        item {
-            AnimatedVisibility(
-                visible = state.settings.enabled,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                AppProfileSettingsCard(
-                    onManageClick = { navController.navigate("app_profiles") }
                 )
             }
         }

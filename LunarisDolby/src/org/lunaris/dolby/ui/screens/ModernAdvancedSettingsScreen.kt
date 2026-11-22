@@ -125,6 +125,9 @@ private fun ModernAdvancedSettingsContent(
                 subtitle = stringResource(R.string.dolby_advanced_summary),
             )
         }
+        item {
+            NotificationListenerPermissionCard()
+        }
         if (state.settings.enabled) {
             item {
                 ModernSettingsCard(
@@ -315,6 +318,12 @@ private fun ModernAdvancedSettingsContent(
                         }
                     }
                 }
+            }
+
+            item {
+                AppProfileSettingsCard(
+                    onManageClick = { navController.navigate("app_profiles") }
+                )
             }
         } else {
             item {
