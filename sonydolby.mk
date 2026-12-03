@@ -9,7 +9,7 @@ $(call inherit-product, vendor/sony/dolby/dolby-vendor.mk)
 DOLBY_PATH := vendor/sony/dolby
 
 # Configs: dax-default-<device>.xml when the device has its own speaker tuning
-DOLBY_DAX_XML := $(firstword $(wildcard $(DOLBY_PATH)/configs/dolby/dax-default-$(patsubst lineage_%,%,$(TARGET_PRODUCT)).xml) \
+DOLBY_DAX_XML := $(firstword $(wildcard $(DOLBY_PATH)/configs/dolby/dax-default-$(TARGET_DEVICE).xml) \
     $(DOLBY_PATH)/configs/dolby/dax-default.xml)
 
 PRODUCT_COPY_FILES += \
