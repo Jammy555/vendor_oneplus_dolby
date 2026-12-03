@@ -32,12 +32,27 @@ class AutoEqCache(context: Context) {
         if (file.exists()) AutoEqIndex.fromJson(file.readText()) else null
     }
 
+    private fun safeProfileFile(id: String): File {
+        require(VALID_ID.matches(id)) { "Invalid AutoEQ profile id" }
+        val file = File(profilesDir, "$id.json")
+        val canonicalBase = profilesDir.canonicalPath + File.separator
+        if (!file.canonicalPath.startsWith(canonicalBase)) {
+            throw SecurityException("Invalid AutoEQ cache path")
+        }
+        return file
+    }
+
     suspend fun saveProfile(profile: AutoEqProfile) = withContext(Dispatchers.IO) {
-        File(profilesDir, "${profile.id}.json").writeText(AutoEqProfile.toJson(profile))
+        safeProfileFile(profile.id).writeText(AutoEqProfile.toJson(profile))
     }
 
     suspend fun loadProfile(id: String): AutoEqProfile? = withContext(Dispatchers.IO) {
-        val file = File(profilesDir, "$id.json")
+        if (!VALID_ID.matches(id)) return@withContext null
+        val file = safeProfileFile(id)
         if (file.exists()) AutoEqProfile.fromJson(file.readText()) else null
+    }
+
+    companion object {
+        private val VALID_ID = Regex("^[A-Za-z0-9_.-]+$")
     }
 }

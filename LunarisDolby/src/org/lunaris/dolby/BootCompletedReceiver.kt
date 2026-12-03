@@ -10,8 +10,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.util.Log
-import org.lunaris.dolby.data.DolbyRepository
 import org.lunaris.dolby.service.AppProfileMonitorService
 import org.lunaris.dolby.service.DolbyEffectService
 import org.lunaris.dolby.service.DolbyNotificationListener
@@ -24,17 +24,17 @@ class BootCompletedReceiver : BroadcastReceiver() {
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_BOOT_COMPLETED -> {
                 try {
-                    val repository = DolbyRepository(context)
-                    
                     DolbyEffectService.start(context)
-                    
+
                     val prefs = context.getSharedPreferences("dolby_prefs", Context.MODE_PRIVATE)
                     if (prefs.getBoolean("app_profile_monitoring_enabled", false)) {
                         AppProfileMonitorService.startMonitoring(context)
                     }
-                    
+
                     if (isNotificationListenerEnabled(context)) {
-                        requestNotificationListenerRebind(context)
+                        val cn = ComponentName(context, DolbyNotificationListener::class.java)
+                        NotificationListenerService.requestRebind(cn)
+                        Log.d(TAG, "Requested notification listener rebind")
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to initialize Dolby", e)
@@ -47,19 +47,6 @@ class BootCompletedReceiver : BroadcastReceiver() {
         val cn = ComponentName(context, DolbyNotificationListener::class.java)
         val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
         return flat?.contains(cn.flattenToString()) == true
-    }
-
-    private fun requestNotificationListenerRebind(context: Context) {
-        try {
-            val cn = ComponentName(context, DolbyNotificationListener::class.java)
-            DolbyNotificationListener::class.java.getMethod(
-                "requestRebind",
-                ComponentName::class.java
-            ).invoke(null, cn)
-            Log.d(TAG, "Requested notification listener rebind")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to request notification listener rebind", e)
-        }
     }
 
     companion object {

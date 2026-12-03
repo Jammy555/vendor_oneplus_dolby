@@ -22,6 +22,28 @@ class PresetExportManager(private val context: Context) {
         private const val PRESET_FILE_VERSION = 2
         private const val FILE_EXTENSION = ".ldp"
         private const val MIME_TYPE = "application/json"
+        private const val MAX_IMPORT_BYTES = 1024 * 1024 // 1 MiB
+    }
+
+    private fun readBoundedText(inputStream: InputStream, maxBytes: Int = MAX_IMPORT_BYTES): String {
+        val buffer = ByteArrayOutputStream()
+        val chunk = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val read = inputStream.read(chunk)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) {
+                throw IOException("Preset file exceeds maximum allowed size ($maxBytes bytes)")
+            }
+            buffer.write(chunk, 0, read)
+        }
+        return buffer.toString(Charsets.UTF_8.name())
+    }
+
+    private fun sanitizeFileName(name: String): String {
+        val clean = name.trim().replace(Regex("[^A-Za-z0-9._-]"), "_").trim('.')
+        return clean.ifEmpty { "preset" }
     }
 
     suspend fun exportPresetToJson(preset: EqualizerPreset): String = withContext(Dispatchers.IO) {
@@ -64,7 +86,7 @@ class PresetExportManager(private val context: Context) {
             val gainObj = gainsArray.getJSONObject(i)
             bandGains.add(BandGain(
                 frequency = gainObj.getInt("frequency"),
-                gain = gainObj.getInt("gain")
+                gain = gainObj.getInt("gain").coerceIn(-150, 150)
             ))
         }
         
@@ -102,9 +124,7 @@ class PresetExportManager(private val context: Context) {
         withContext(Dispatchers.IO) {
             try {
                 val json = context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
-                        reader.readText()
-                    }
+                    readBoundedText(inputStream)
                 } ?: throw IOException("Cannot open file")
                 val preset = importPresetFromJson(json)
                 Result.success(preset)
@@ -145,9 +165,7 @@ class PresetExportManager(private val context: Context) {
         withContext(Dispatchers.IO) {
             try {
                 val json = context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
-                        reader.readText()
-                    }
+                    readBoundedText(inputStream)
                 } ?: throw IOException("Cannot open file")
                 val jsonObject = JSONObject(json)
                 val presetsArray = jsonObject.getJSONArray("presets")
@@ -166,10 +184,15 @@ class PresetExportManager(private val context: Context) {
         withContext(Dispatchers.IO) {
             try {
                 val json = exportPresetToJson(preset)
-                val fileName = "${preset.name.replace(" ", "_")}_${preset.bandMode.value}band$FILE_EXTENSION"
+                val safeName = sanitizeFileName(preset.name)
+                val fileName = "${safeName}_${preset.bandMode.value}band$FILE_EXTENSION"
                 val cacheDir = File(context.cacheDir, "shared_presets")
                 cacheDir.mkdirs()
                 val file = File(cacheDir, fileName)
+                val canonicalDir = cacheDir.canonicalPath + File.separator
+                if (!file.canonicalPath.startsWith(canonicalDir)) {
+                    throw SecurityException("Invalid preset export path")
+                }
                 
                 FileOutputStream(file).use { fos ->
                     BufferedWriter(OutputStreamWriter(fos, Charsets.UTF_8)).use { writer ->

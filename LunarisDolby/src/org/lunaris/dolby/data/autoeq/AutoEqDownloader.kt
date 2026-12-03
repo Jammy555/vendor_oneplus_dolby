@@ -65,18 +65,34 @@ class AutoEqDownloader(context: Context) {
             }
 
             val stream = connection.inputStream ?: return@withContext null
-
-            if (isGzipped) {
-                GZIPInputStream(stream).bufferedReader().use { it.readText() }
-            } else {
-                stream.bufferedReader().use { it.readText() }
-            }
+            val input = if (isGzipped) GZIPInputStream(stream) else stream
+            input.use { readBoundedUtf8(it) }
         } catch (e: Exception) {
             Log.e(AutoEqConfig.TAG, "Network request failed for URL: $urlString", e)
             null
         } finally {
             connection?.disconnect()
         }
+    }
+
+    private fun readBoundedUtf8(stream: java.io.InputStream): String {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val n = stream.read(buf)
+            if (n <= 0) break
+            total += n
+            if (total > MAX_DOWNLOAD_BYTES) {
+                throw java.io.IOException("Response exceeds max size ($MAX_DOWNLOAD_BYTES bytes)")
+            }
+            out.write(buf, 0, n)
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
+
+    companion object {
+        private const val MAX_DOWNLOAD_BYTES = 16 * 1024 * 1024 // 16 MiB
     }
 }
 

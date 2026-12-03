@@ -9,13 +9,16 @@ import android.app.Service
 import android.app.usage.UsageEvents
 import android.app.usage.UsageEventsQuery
 import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import org.lunaris.dolby.DolbyConstants
 import org.lunaris.dolby.R
@@ -31,17 +34,39 @@ class AppProfileMonitorService : Service() {
     private lateinit var appProfileManager: AppProfileManager
     private lateinit var dolbyRepository: DolbyRepository
     private lateinit var audioManager: AudioManager
+    private lateinit var powerManager: PowerManager
     private val lastPackageName = AtomicReference<String?>(null)
     private var originalProfile: Int = -1
     private var isMonitoring = false
+    private var isScreenInteractive = true
+    private var isScreenReceiverRegistered = false
     private var pendingSwitchRunnable: Runnable? = null
     private var hasOriginalProfile = false
     private var lastProfileChangeTime: Long = 0
 
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    isScreenInteractive = false
+                    handler.removeCallbacks(checkForegroundAppRunnable)
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    isScreenInteractive = true
+                    if (isMonitoring) {
+                        handler.removeCallbacks(checkForegroundAppRunnable)
+                        handler.post(checkForegroundAppRunnable)
+                    }
+                }
+            }
+        }
+    }
+
     private val checkForegroundAppRunnable = object : Runnable {
         override fun run() {
+            if (!isMonitoring || !isScreenInteractive) return
             checkForegroundApp()
-            if (isMonitoring) {
+            if (isMonitoring && isScreenInteractive) {
                 handler.postDelayed(this, CHECK_INTERVAL)
             }
         }
@@ -50,8 +75,10 @@ class AppProfileMonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         appProfileManager = AppProfileManager(this)
-        dolbyRepository = DolbyRepository(this)
+        dolbyRepository = DolbyRepository.get(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        isScreenInteractive = powerManager.isInteractive
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -93,14 +120,30 @@ class AppProfileMonitorService : Service() {
     private fun startMonitoring() {
         if (!isMonitoring) {
             isMonitoring = true
+            isScreenInteractive = powerManager.isInteractive
+            if (!isScreenReceiverRegistered) {
+                val filter = IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_OFF)
+                    addAction(Intent.ACTION_SCREEN_ON)
+                }
+                registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                isScreenReceiverRegistered = true
+            }
             DolbyConstants.dlog(TAG, "Started monitoring foreground app (original profile: $originalProfile)")
-            handler.post(checkForegroundAppRunnable)
+            if (isScreenInteractive) {
+                handler.post(checkForegroundAppRunnable)
+            }
         }
     }
 
     private fun stopMonitoring() {
         getSharedPreferences("dolby_prefs", Context.MODE_PRIVATE)
             .edit().remove(PREF_ORIGINAL_PROFILE).apply()
+
+        if (isScreenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenReceiver) }
+            isScreenReceiverRegistered = false
+        }
 
         if (isMonitoring) {
             isMonitoring = false
@@ -275,7 +318,6 @@ class AppProfileMonitorService : Service() {
         super.onDestroy()
         DolbyConstants.dlog(TAG, "Service destroyed")
         stopMonitoring()
-        dolbyRepository.close()
         hasOriginalProfile = false
     }
 

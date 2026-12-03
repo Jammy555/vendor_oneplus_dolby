@@ -126,15 +126,17 @@ class DeviceStateManager(private val context: Context) {
             repository.setDialogueEnhancerEnabled(profile, prefs.getBoolean(KEY_DIALOGUE, false))
             repository.setDialogueEnhancerAmount(profile, prefs.getInt(KEY_DIALOGUE_AMT, 6))
 
-            repository.setBassEnhancerEnabled(profile, prefs.getBoolean(KEY_BASS_ENABLED, false))
-            repository.setBassCurve(profile, prefs.getInt(KEY_BASS_CURVE, 0))
-            repository.setBassLevel(profile, prefs.getInt(KEY_BASS_LEVEL, 0))
+            val bassEnabled = prefs.getBoolean(KEY_BASS_ENABLED, false)
+            val bassLevel = prefs.getInt(KEY_BASS_LEVEL, 0)
+            val bassCurve = prefs.getInt(KEY_BASS_CURVE, 0)
+            val trebleEnabled = prefs.getBoolean(KEY_TREBLE_ENABLED, false)
+            val trebleLevel = prefs.getInt(KEY_TREBLE_LEVEL, 0)
+            val midEnabled = prefs.getBoolean(KEY_MID_ENABLED, false)
+            val midLevel = prefs.getInt(KEY_MID_LEVEL, 0)
 
-            repository.setTrebleEnhancerEnabled(profile, prefs.getBoolean(KEY_TREBLE_ENABLED, false))
-            repository.setTrebleLevel(profile, prefs.getInt(KEY_TREBLE_LEVEL, 0))
-
-            repository.setMidEnhancerEnabled(profile, prefs.getBoolean(KEY_MID_ENABLED, false))
-            repository.setMidLevel(profile, prefs.getInt(KEY_MID_LEVEL, 0))
+            repository.setBassEnhancerEnabled(profile, bassEnabled || bassLevel > 0)
+            repository.setTrebleEnhancerEnabled(profile, trebleEnabled || trebleLevel > 0)
+            repository.setMidEnhancerEnabled(profile, midEnabled || midLevel > 0)
 
             if (repository.volumeLevelerSupported) {
                 repository.setVolumeLevelerEnabled(profile, prefs.getBoolean(KEY_VOLUME, false))
@@ -154,11 +156,29 @@ class DeviceStateManager(private val context: Context) {
                             gain = g
                         )
                     }
-                    repository.setEqualizerGains(profile, bandGains, BandMode.TWENTY_BAND)
+                    repository.restoreEnhancerLevelsAndGains(
+                        profile = profile,
+                        bassLevel = bassLevel,
+                        bassCurve = bassCurve,
+                        midLevel = midLevel,
+                        trebleLevel = trebleLevel,
+                        bandGains = bandGains,
+                        bandMode = BandMode.TWENTY_BAND
+                    )
                 } else {
                     DolbyConstants.dlog(TAG,
                         "EQ band count mismatch for $deviceKey: stored=$storedBandCount actual=${gains.size} — skipping EQ restore")
                 }
+            } else {
+                repository.restoreEnhancerLevelsAndGains(
+                    profile = profile,
+                    bassLevel = bassLevel,
+                    bassCurve = bassCurve,
+                    midLevel = midLevel,
+                    trebleLevel = trebleLevel,
+                    bandGains = null,
+                    bandMode = BandMode.TWENTY_BAND
+                )
             }
 
             DolbyConstants.dlog(TAG,

@@ -65,7 +65,7 @@ class DolbyEffectService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        repository = DolbyRepository(this)
+        repository = DolbyRepository.get(this)
         deviceStateManager = DeviceStateManager(this)
         val currentDevice = getCurrentOutputDevice()
         if (currentDevice != null) {
@@ -158,7 +158,6 @@ class DolbyEffectService : Service() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
         if (isDeviceStateMemoryEnabled) {
             previousActiveDevice?.let { device ->
                 val key = deviceStateManager.deviceKey(device)
@@ -168,6 +167,7 @@ class DolbyEffectService : Service() {
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         audioManager.unregisterAudioPlaybackCallback(playbackCallback)
         handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
         Log.d(TAG, "Dolby effect service destroyed")
     }
 
